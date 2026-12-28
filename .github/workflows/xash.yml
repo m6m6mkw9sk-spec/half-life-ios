@@ -1,0 +1,23 @@
+name: Build iOS IPA
+on: workflow_dispatch
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - uses: actions/checkout@v4
+        with:
+          repository: libsdl-org/SDL
+          path: /tmp/SDL
+      - run: xcodebuild -project /tmp/SDL/Xcode/SDL/SDL.xcodeproj -target SDL3.xcframework -configuration Release BUILD_DIR=/tmp/SDL/build
+      - run: cp -R /tmp/SDL/build/Release/SDL3.xcframework .
+      - run: git submodule update --init --checkout 3rdparty/nanogl 3rdparty/zsign 3rdparty/openssl
+      - run: chmod +x scripts/ios/buildhlsdk.sh && ./scripts/ios/buildhlsdk.sh
+      - run: xcodebuild -project ios/xash3d.xcodeproj -scheme xash3d -configuration Release -sdk iphoneos CODE_SIGNING_ALLOWED=NO CONFIGURATION_BUILD_DIR=$PWD/out
+      - run: mkdir -p Payload && cp -R out/*.app Payload/ && zip -r xash3d.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: xash3d-ipa
+          path: xash3d.ipa
